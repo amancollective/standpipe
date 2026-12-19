@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Standpipe: your HubSpot data, live in Google Sheets</title>
+  <meta name="description" content="A free Apps Script that keeps HubSpot deals, contacts, companies and tickets in your Google Sheet on a schedule, with labels instead of IDs. Your formulas, pivots and charts stay current.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="docs.css">
+</head>
+<body>
+  <header class="top">
+    <img src="logo.svg" alt="Standpipe" class="logo" width="170" height="36">
+    <nav><a href="#install">Install</a><a href="#how">How it works</a><a href="https://github.com/amancollective/standpipe">GitHub</a></nav>
+  </header>
+  <main>
+    <section class="hero">
+      <h1>Your HubSpot data, live in the spreadsheet you already trust.</h1>
+      <p>Standpipe is a free script for Google Sheets. It fills a tab with your deals, contacts, companies or tickets and refreshes it every hour or every day, so your forecast, pipeline review and commission sheet are never "the numbers from Tuesday".</p>
+      <p class="cta"><a class="btn primary" href="#install">Install it</a><a class="btn" href="https://github.com/amancollective/standpipe">See the code</a></p>
+    </section>
+
+    <section id="how">
+      <h2>How it works</h2>
+      <ul>
+        <li><b>Pick what to sync.</b> Deals, contacts, companies or tickets, the fields you want, and up to three conditions, like "deal stage is not Closed lost".</li>
+        <li><b>It fills one tab.</b> Labels instead of IDs: owner names, pipeline stages, picklist labels. Numbers as numbers and dates as dates, so SUMIF and pivots just work. The first column links to each record in HubSpot.</li>
+        <li><b>Your work stays put.</b> Standpipe only rewrites the block it filled last time. Formulas in other tabs, or to the right of its columns, keep working on fresh numbers.</li>
+        <li><b>It refreshes itself.</b> Every hour, or every day after a time you choose. A Standpipe tab shows when each sync last ran and how it went.</li>
+        <li><b>It only reads.</b> Standpipe never changes anything in HubSpot, and your data goes only between HubSpot and your spreadsheet.</li>
+      </ul>
+    </section>
+
+    <section id="install">
+      <h2>Install it</h2>
+      <ol>
+        <li>In HubSpot, open <b>Settings</b>, search for <b>Private apps</b> and create one called Standpipe. Give it the read scopes listed in the README, then copy its access token.</li>
+        <li>Open your Google Sheet and choose <b>Extensions</b>, then <b>Apps Script</b>.</li>
+        <li>Replace the code in <code>Code.gs</code> with the contents of <a href="https://github.com/amancollective/standpipe/blob/main/apps-script/Standpipe.gs">Standpipe.gs</a>.</li>
+        <li>Add an HTML file called <code>Sidebar</code> (plus sign, then HTML) and paste in <a href="https://github.com/amancollective/standpipe/blob/main/apps-script/Sidebar.html">Sidebar.html</a>. Save.</li>
+        <li>Reload the sheet. Choose <b>Standpipe</b>, then <b>Set up and syncs</b>, allow access when Google asks, and paste your token.</li>
+      </ol>
+      <p>The <a href="https://github.com/amancollective/standpipe#install-it">README</a> has the details, including what Google's permission screen means.</p>
+    </section>
+
+    <section>
+      <h2>Want help?</h2>
+      <p>Standpipe is made by Aman Dudeja. To get it set up for your forecast and pipeline sheets, or reporting built for your team, get in touch at <a href="https://amandudeja.com">amandudeja.com</a>.</p>
+    </section>
+  </main>
+  <footer class="foot">Standpipe is open source under the MIT licence. HubSpot is a trademark of HubSpot, Inc., and Google Sheets of Google LLC; Standpipe isn't made or endorsed by either.</footer>
+</body>
+</html>

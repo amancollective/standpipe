@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<style>
+  body { font: 13px/1.45 Inter, Roboto, Arial, sans-serif; color: #0F2B1D; margin: 0; padding: 14px; background: #FCFCFA; }
+  h2 { font-size: 15px; margin: 18px 0 8px; } h2:first-child { margin-top: 0; }
+  p { margin: 6px 0; color: #3F5348; }
+  .card { background: #fff; border: 1px solid #E3E8E2; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+  .card b { display: block; }
+  .muted { color: #6E7F74; font-size: 12px; }
+  .bad { color: #B4232C; }
+  label { display: block; font-weight: 600; margin: 10px 0 4px; }
+  input[type=text], input[type=password], select { width: 100%; box-sizing: border-box; padding: 7px 8px; border: 1px solid #CFD8D1; border-radius: 6px; font: inherit; background: #fff; color: #0F2B1D; }
+  input:focus, select:focus { outline: 2px solid #0C7F45; outline-offset: 0; border-color: #0C7F45; }
+  button { font: 600 13px/1 inherit; font-family: inherit; padding: 8px 11px; border-radius: 6px; border: 1px solid #CFD8D1; background: #fff; color: #0F2B1D; cursor: pointer; margin: 6px 6px 0 0; }
+  button.primary { background: #0C7F45; border-color: #0C7F45; color: #fff; }
+  button.link { border: 0; background: none; color: #0C7F45; padding: 4px 0; margin-right: 12px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .fields { max-height: 220px; overflow: auto; border: 1px solid #E3E8E2; border-radius: 6px; background: #fff; padding: 4px 8px; }
+  .fields label { font-weight: 400; margin: 3px 0; display: flex; gap: 6px; align-items: center; }
+  .filter { display: grid; grid-template-columns: 1fr; gap: 4px; padding: 6px 0; border-bottom: 1px dashed #E3E8E2; }
+  ol { padding-left: 18px; color: #3F5348; } li { margin: 4px 0; }
+  code { font-family: 'JetBrains Mono', Menlo, monospace; font-size: 12px; background: #EEF2EE; padding: 1px 4px; border-radius: 4px; }
+  #msg { margin-top: 10px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <section id="connect" hidden>
+    <h2>Connect HubSpot</h2>
+    <ol>
+      <li>In HubSpot, open <b>Settings</b> and search for <b>Private apps</b>. Create one called Standpipe.</li>
+      <li>Under <b>Scopes</b>, tick the read scopes for what you'll sync, listed in the README. Standpipe only reads.</li>
+      <li>Create the app, copy its access token and paste it here.</li>
+    </ol>
+    <label for="token">Access token</label>
+    <input id="token" type="password" placeholder="pat-na1-…" autocomplete="off">
+    <button class="primary" id="save-token">Connect</button>
+    <p class="muted">Anyone who can edit this spreadsheet's script can read the token, so use a private app that can only read.</p>
+  </section>
+
+  <section id="main" hidden>
+    <p id="portal" class="muted"></p>
+    <h2>Syncs</h2>
+    <div id="syncs"></div>
+    <button class="primary" id="add">Add a sync</button>
+    <button class="link" id="change-token">Change token</button>
+  </section>
+
+  <section id="form" hidden>
+    <h2 id="form-title">Add a sync</h2>
+    <label for="f-name">Name</label><input id="f-name" type="text" placeholder="Q4 forecast">
+    <label for="f-object">What to sync</label><select id="f-object"></select>
+    <label for="f-search">Fields</label>
+    <input id="f-search" type="text" placeholder="Search fields">
+    <div class="fields" id="f-fields"><p class="muted">Choose what to sync first.</p></div>
+    <p class="muted" id="f-count"></p>
+    <label>Only records where <span class="muted">(optional)</span></label>
+    <div id="f-filters"></div>
+    <button class="link" id="add-filter">Add a condition</button>
+    <label for="f-tab">Tab to fill</label><input id="f-tab" type="text" placeholder="Pipeline">
+    <p class="muted">Standpipe fills columns from A across. Keep your own formulas in other tabs, or to the right of its columns.</p>
+    <label for="f-schedule">Refresh</label><select id="f-schedule"></select>
+    <div id="f-hour-wrap"><label for="f-hour">After</label><select id="f-hour"></select></div>
+    <div><button class="primary" id="save-sync">Save and sync now</button><button id="cancel">Cancel</button></div>
+  </section>
+
+  <p id="msg" role="status" aria-live="polite"></p>
+
+<script>
+  var state = null, props = [], editing = null;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function say(text, bad) { $('msg').textContent = text || ''; $('msg').className = bad ? 'bad' : 'muted'; }
+  function call(fn, args, ok) {
+    say('Working…');
+    var r = google.script.run.withSuccessHandler(function (v) { say(''); ok(v); }).withFailureHandler(function (e) { say(e.message || String(e), true); });
+    r[fn].apply(r, args || []);
+  }
+  function show(id) { ['connect', 'main', 'form'].forEach(function (x) { $(x).hidden = x !== id; }); }
+
+  function load() {
+    call('spSidebarState', [], function (s) {
+      state = s;
+      if (!s.tokenSet) return show('connect');
+      show('main');
+      $('portal').innerHTML = s.problem ? '<span class="bad">' + esc(s.problem) + '</span>' : 'Connected to HubSpot portal ' + esc(s.portal);
+      $('syncs').innerHTML = s.syncs.length ? '' : '<p class="muted">No syncs yet.</p>';
+      s.syncs.forEach(function (x) {
+        var d = document.createElement('div');
+        d.className = 'card';
+        d.innerHTML = '<b>' + esc(x.name) + '</b><span class="muted">' + esc(s.objects[x.object].label) + ' → ' + esc(x.tab) + ' · ' + esc(s.schedules[x.schedule]) + '</span>' +
+          '<p class="muted">' + (x.lastRun ? 'Last run ' + esc(new Date(x.lastRun).toLocaleString()) + ': ' + esc(x.lastResult) : 'Not run yet') + '</p>';
+        [['Sync now', function () { call('spSyncNow', [x.id], function (r) { say(x.name + ': ' + r.lastResult, /^Stopped/.test(r.lastResult)); load(); }); }],
+         ['Edit', function () { openForm(x); }],
+         ['Delete', function () { if (confirm('Delete the sync "' + x.name + '"? Its tab stays as it is.')) call('spDeleteSync', [x.id], load); }]].forEach(function (b) {
+          var btn = document.createElement('button'); btn.className = 'link'; btn.textContent = b[0]; btn.onclick = b[1]; d.appendChild(btn);
+        });
+        $('syncs').appendChild(d);
+      });
+    });
+  }
+
+  function openForm(sync) {
+    editing = sync || null;
+    show('form');
+    $('form-title').textContent = sync ? 'Edit ' + sync.name : 'Add a sync';
+    $('f-name').value = sync ? sync.name : '';
+    $('f-tab').value = sync ? sync.tab : '';
+    $('f-object').innerHTML = Object.keys(state.objects).map(function (k) { return '<option value="' + k + '">' + esc(state.objects[k].label) + '</option>'; }).join('');
+    $('f-object').value = sync ? sync.object : 'deals';
+    $('f-schedule').innerHTML = Object.keys(state.schedules).map(function (k) { return '<option value="' + k + '">' + esc(state.schedules[k]) + '</option>'; }).join('');
+    $('f-schedule').value = sync ? sync.schedule : 'daily';
+    $('f-hour').innerHTML = Array.apply(null, Array(24)).map(function (_, h) { return '<option value="' + h + '">' + (h < 10 ? '0' : '') + h + ':00</option>'; }).join('');
+    $('f-hour').value = sync ? sync.hour : 7;
+    $('f-hour-wrap').hidden = $('f-schedule').value !== 'daily';
+    $('f-filters').innerHTML = '';
+    loadFields(sync ? sync.properties : null, sync ? sync.filters : []);
+  }
+
+  var DEFAULTS = { deals: ['dealname', 'dealstage', 'amount', 'closedate', 'hubspot_owner_id', 'pipeline'], contacts: ['firstname', 'lastname', 'email', 'company', 'lifecyclestage', 'hubspot_owner_id'], companies: ['name', 'domain', 'industry', 'city', 'hubspot_owner_id'], tickets: ['subject', 'hs_pipeline_stage', 'hs_ticket_priority', 'createdate', 'hubspot_owner_id'] };
+  function loadFields(chosen, filters) {
+    var object = $('f-object').value;
+    $('f-fields').innerHTML = '<p class="muted">Loading fields…</p>';
+    call('spListProperties', [object], function (list) {
+      props = list;
+      var pick = chosen || DEFAULTS[object] || [];
+      $('f-fields').innerHTML = list.map(function (p) { return '<label data-text="' + esc((p.label + ' ' + p.name).toLowerCase()) + '"><input type="checkbox" value="' + esc(p.name) + '"' + (pick.indexOf(p.name) >= 0 ? ' checked' : '') + '>' + esc(p.label) + '</label>'; }).join('');
+      count();
+      (filters || []).forEach(addFilter);
+    });
+  }
+  function count() {
+    var n = document.querySelectorAll('#f-fields input:checked').length;
+    $('f-count').textContent = n + ' field' + (n === 1 ? '' : 's') + ' chosen.';
+  }
+  function addFilter(f) {
+    if (document.querySelectorAll('#f-filters .filter').length >= 3) return say('Up to three conditions.', true);
+    var d = document.createElement('div');
+    d.className = 'filter';
+    d.innerHTML = '<select class="p" aria-label="Field">' + props.map(function (p) { return '<option value="' + esc(p.name) + '">' + esc(p.label) + '</option>'; }).join('') + '</select>' +
+      '<select class="o" aria-label="Condition">' + Object.keys(state.operators).map(function (k) { return '<option value="' + k + '">' + esc(state.operators[k]) + '</option>'; }).join('') + '</select>' +
+      '<input class="v" type="text" aria-label="Value" placeholder="Value, like closedwon or 2026-12-31"><button class="link">Remove</button>';
+    if (f && f.propertyName) { d.querySelector('.p').value = f.propertyName; d.querySelector('.o').value = f.operator; d.querySelector('.v').value = f.value || ''; }
+    d.querySelector('button').onclick = function () { d.remove(); };
+    $('f-filters').appendChild(d);
+  }
+
+  $('save-token').onclick = function () { call('spSaveToken', [$('token').value], function () { $('token').value = ''; load(); }); };
+  $('change-token').onclick = function () { if (confirm('Disconnect this spreadsheet from HubSpot? Syncs stay, but stop until you add a token again.')) call('spRemoveToken', [], load); };
+  $('add').onclick = function () { openForm(null); };
+  $('cancel').onclick = function () { load(); };
+  $('f-object').onchange = function () { loadFields(null, []); $('f-filters').innerHTML = ''; };
+  $('f-schedule').onchange = function () { $('f-hour-wrap').hidden = $('f-schedule').value !== 'daily'; };
+  $('f-fields').onchange = count;
+  $('f-search').oninput = function () {
+    var q = $('f-search').value.toLowerCase();
+    Array.prototype.forEach.call(document.querySelectorAll('#f-fields label'), function (l) { l.hidden = q && l.getAttribute('data-text').indexOf(q) < 0; });
+  };
+  $('add-filter').onclick = function () { addFilter(null); };
+  $('save-sync').onclick = function () {
+    var input = {
+      id: editing ? editing.id : null,
+      name: $('f-name').value, object: $('f-object').value, tab: $('f-tab').value, schedule: $('f-schedule').value, hour: $('f-hour').value,
+      properties: Array.prototype.map.call(document.querySelectorAll('#f-fields input:checked'), function (i) { return i.value; }),
+      filters: Array.prototype.map.call(document.querySelectorAll('#f-filters .filter'), function (d) { return { propertyName: d.querySelector('.p').value, operator: d.querySelector('.o').value, value: d.querySelector('.v').value }; }),
+    };
+    call('spSaveSync', [input], function (s) { call('spSyncNow', [s.id], function (r) { say(s.name + ': ' + r.lastResult, /^Stopped/.test(r.lastResult)); load(); }); });
+  };
+  load();
+</script>
+</body>
+</html>

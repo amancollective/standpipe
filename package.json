@@ -1,0 +1,33 @@
+{
+  "name": "standpipe",
+  "version": "1.0.0",
+  "description": "Your HubSpot data, live in Google Sheets. A free Apps Script that keeps deals, contacts, companies and tickets in your spreadsheet on a schedule, with labels instead of IDs, so your formulas, pivots and charts stay current.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "author": "Aman Dudeja (https://amandudeja.com)",
+  "homepage": "https://github.com/amancollective/standpipe",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/amancollective/standpipe.git"
+  },
+  "bugs": {
+    "url": "https://github.com/amancollective/standpipe/issues"
+  },
+  "keywords": [
+    "hubspot",
+    "google-sheets",
+    "apps-script",
+    "crm",
+    "sync",
+    "revops",
+    "forecast"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test \"test/*.test.js\""
+  }
+}

@@ -1,0 +1,33 @@
+name: Something's broken
+description: Standpipe isn't doing what it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what did you see instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options:
+        - Setting up the token
+        - Choosing fields and filters
+        - How values look in the sheet
+        - Schedules and the hourly trigger
+        - The status tab
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: What happened
+      description: Say which object and fields you synced, and what the cell showed compared with HubSpot. Leave out real customer data and your token. Remove anything private first.
+  - type: input
+    id: setup
+    attributes:
+      label: Browser, device or system
+      placeholder: e.g. Google Sheets in Chrome, a Google Workspace account
